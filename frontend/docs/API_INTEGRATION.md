@@ -11,21 +11,21 @@ Copy `.env.example` to `.env.local`:
 
 ```dotenv
 VITE_API_BASE=http://localhost:8000
-VITE_PLATFORM_PUBKEY=<the PLATFORM_PUBKEY value from ../Resilience/backend/.env>
+VITE_PLATFORM_PUBKEY=<the PLATFORM_PUBKEY value from ../backend/.env>
 ```
 
 `VITE_PLATFORM_PUBKEY` is a trust anchor, not a secret. It must come from the deployment process,
 not from an API response. Restart Vite after changing either value.
 
-Start the backend and frontend in separate terminals:
+Start the backend and frontend in separate terminals, from the repository root:
 
 ```bash
-cd ../Resilience/backend
+cd backend
 docker compose up -d --build
 ```
 
 ```bash
-cd ../Resilience-frontend
+cd frontend
 npm ci
 npm run dev
 ```

@@ -19,21 +19,21 @@ By participating in this project, you agree to abide by our code of conduct. Ple
 ## 🛠️ Local Development Setup
 
 ### 1. Fork the repository
-* On your browser search [https://github.com/grace-mugoiri/Resilience](https://github.com/grace-mugoiri/Resilience)
+* On your browser search [https://github.com/resilience-nostr/Resilience](https://github.com/resilience-nostr/Resilience)
 * Click on fork, and proceed creating a fork of the repository set up in your github account
 
 
 ### 2. Clone
 Fork the repository on GitHub and clone your fork locally:
 \`\`\`bash
-git clone https://github.com/grace-mugoiri/Resilience
+git clone https://github.com/<your-username>/Resilience
 cd Resilience
 \`\`\`
 
 ### 3. Set Up Upstream
 Keep your local copy synced with the original project:
 \`\`\`bash
-git remote add upstream https://github.com/grace-mugoiri/Resilience.git
+git remote add upstream https://github.com/resilience-nostr/Resilience.git
 \`\`\`
 
 ### 4. Fetch the latest changes
@@ -43,20 +43,21 @@ git fetch upstream
 \`\`\`
 
 ### 5. Switch to your default branch
-Ensure you are on your `main` or `frontend` branch
+The team integrates on `Dev`. The web app is in the `frontend/` folder of that branch
  \`\`\`bash
-git checkout frontend
+git checkout Dev
 \`\`\`
 
 ### 6. Merge the changes
 Bring the upstream changes into your local branch. This syncs your local files
  \`\`\`bash
-git merge upstream/main
+git merge upstream/Dev
 \`\`\`
 
 ### 7. Install Dependencies
 Install the required packages for development:
 \`\`\`bash
+cd frontend
 npm install
 \`\`\`
 

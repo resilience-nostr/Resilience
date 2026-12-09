@@ -12,9 +12,13 @@ and Vite.
 - Responsive interface with online and offline status
 - Strict TypeScript and ESLint configuration
 
+This folder holds the web app. The API it talks to is in [`../backend`](../backend) and the
+Nostr relay configuration in [`../relay`](../relay), all on the `Dev` branch.
+
 ## Local development
 
 ```bash
+cd frontend
 npm install
 npm run dev
 ```
@@ -27,7 +31,7 @@ The complete API, NIP-98 and relay integration guide is in
 [`docs/API_INTEGRATION.md`](docs/API_INTEGRATION.md).
 
 The **Talk to someone** counselor screens read the counselor directory from the Resilience API
-(the `backend/` folder on the backend branch). By default the app calls `http://localhost:8000`.
+([`../backend`](../backend) in this repository). By default the app calls `http://localhost:8000`.
 To use another address, copy `.env.example` to `.env.local` and change `VITE_API_BASE`, then
 restart `npm run dev`.
 
@@ -61,7 +65,7 @@ are encrypted on the phone (NIP-17) and only the two people in the conversation 
 
 Chat needs two things from the backend:
 
-- `VITE_PLATFORM_PUBKEY` in `.env.local`, set to `PLATFORM_PUBKEY` from `backend/.env`. The app
+- `VITE_PLATFORM_PUBKEY` in `.env.local`, set to `PLATFORM_PUBKEY` from `../backend/.env`. The app
   uses it to check the signature on `GET /v1/config`, which lists the relays.
 - At least two relays in that signed configuration. The app refuses to start chat with fewer.
 
@@ -77,6 +81,24 @@ key. A guest's conversation lasts only while the chat screen is open.
 - `npm run lint` checks the code with ESLint.
 - `npm test` runs the unit tests with Vitest.
 - `npm run preview` serves the production build locally.
+
+CI runs `npm ci`, `npm run lint`, `npm test` and `npm run build` on every push and pull request
+that touches this folder (`.github/workflows/frontend-ci.yml`), on the Node version in `.nvmrc`.
+
+## Deploying on Vercel
+
+The Vercel project must build from this folder:
+
+| Vercel setting | Value |
+|---|---|
+| Root Directory | `frontend` |
+| Production Branch | `Dev` |
+| Framework Preset | Vite (build `npm run build`, output `dist`) |
+| Environment variables | `VITE_API_BASE` (the API's `https://` address) and `VITE_PLATFORM_PUBKEY` |
+
+`vercel.json` sends every path that is not a built file to `index.html`, because the app picks its
+screen from the address (`/app/settings`, `/counselor/sign-in`). Without it, reloading or opening a
+link to any page other than `/` returns 404. Add the deployed address to the API's `CORS_ORIGINS`.
 
 The service worker is generated during a production build. To test installation
 and offline behavior locally, run:
