@@ -95,6 +95,8 @@ def test_dev_override_only_outside_production():
         nip05_dev_base_url="http://localhost:9000/",
         relay_policy_hmac_key="r" * 32,
         counselor_invite_hmac_key="i" * 32,
+        membership_box_key="m" * 32,
+        nwc_storage_key="n" * 32,
     )
     assert nostr_json_url("wangu.org", dev) == "http://localhost:9000/.well-known/nostr.json?name=_"
     assert nostr_json_url("wangu.org", prod) == "https://wangu.org/.well-known/nostr.json?name=_"

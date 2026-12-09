@@ -4,7 +4,7 @@ RUFF ?= .venv/bin/ruff
 PYTEST ?= .venv/bin/pytest
 COMPOSE = docker compose --env-file $(ENV_FILE)
 
-.PHONY: setup sign-config up start stop down reset ps logs db migrate api worker relay-policy lint format format-check test check
+.PHONY: setup sign-config up start stop down reset ps logs db migrate check-db api worker relay-policy lint format format-check test check
 
 setup:
 	python3 -m venv .venv
@@ -34,6 +34,10 @@ db:
 
 migrate: db
 	set -a; . ./$(ENV_FILE); set +a; $(PYTHON) -m alembic upgrade head
+
+# Read-only: TLS, migrations, row security and Supabase API-role grants on DATABASE_URL.
+check-db:
+	set -a; . ./$(ENV_FILE); set +a; $(PYTHON) scripts/check_database.py
 
 api: migrate
 	set -a; . ./$(ENV_FILE); set +a; $(PYTHON) -m uvicorn app.main:app --host 0.0.0.0 --port $${API_PORT:-8000} --reload --no-access-log
