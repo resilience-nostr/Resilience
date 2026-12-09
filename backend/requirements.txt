@@ -9,6 +9,9 @@ coincurve==21.0.0
 cryptography==46.0.3
 httpx==0.28.1
 bolt11==2.2.0
+# bolt11 imports ConstBitStream, which bitstring 5.0 removed. Unpinned, CI and the Docker image
+# install 5.x and the API fails to import.
+bitstring==4.4.0
 grpcio==1.75.1
 protobuf==6.33.0
 websockets==15.0.1
