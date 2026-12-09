@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { finalizeEvent, getPublicKey } from 'nostr-tools/pure'
 import { hexToBytes } from 'nostr-tools/utils'
 import {
@@ -213,7 +213,17 @@ describe('readProfile', () => {
 })
 
 describe('loading from the API', () => {
-  afterEach(() => vi.unstubAllGlobals())
+  // The fixtures are signed relative to NOW and expire 30 days later, while loading uses the real
+  // clock. Pin the clock (Date only, so fetch and promises still run) or these tests start
+  // failing on their own once that date passes.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(NOW)
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
 
   function stubApi(routes: Record<string, unknown>) {
     const calls: { url: string; init?: RequestInit }[] = []
