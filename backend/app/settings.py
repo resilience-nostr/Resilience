@@ -1,15 +1,28 @@
 from functools import lru_cache
 from typing import Annotated
 
-from pydantic import field_validator
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
+from sqlalchemy.engine import make_url
+from sqlalchemy.exc import ArgumentError
+
+# Supabase's direct connection (db.<ref>.supabase.co) and shared pooler (*.pooler.supabase.com).
+SUPABASE_HOST_SUFFIXES = (".supabase.co", ".supabase.com")
+TLS_SSLMODES = {"require", "verify-ca", "verify-full"}
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    # Startup errors end up in hosting logs, so they never echo a value: DATABASE_URL carries the
+    # database password and several other settings are keys.
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore", hide_input_in_errors=True)
 
     app_env: str = "dev"
     database_url: str = "postgresql+psycopg://resilience:resilience@localhost:5432/resilience"
+    # SQLAlchemy connection pool per process (API, worker, relay-policy). On Supabase's session
+    # pooler every open connection holds one of the project's pooled Postgres connections (15 on
+    # the free plan), so keep the sum over all processes below that. See docs/backend/SUPABASE.md.
+    database_pool_size: int = Field(default=5, ge=1)
+    database_max_overflow: int = Field(default=10, ge=0)
     # The URL clients sign in NIP-98. Behind a TLS proxy FastAPI sees an internal URL,
     # so the expected URL is always built from this, never from request.url.
     public_api_base: str = "http://localhost:8000"
@@ -54,6 +67,26 @@ class Settings(BaseSettings):
     donation_min_sat: int = 100
     donation_max_sat: int = 10_000_000
 
+    @field_validator("database_url")
+    @classmethod
+    def hosted_database_url(cls, v: str) -> str:
+        try:
+            url = make_url(v)
+        except ArgumentError:
+            raise ValueError("DATABASE_URL is not a valid database URL") from None
+        if (url.host or "").lower().endswith(SUPABASE_HOST_SUFFIXES):
+            if url.query.get("sslmode") not in TLS_SSLMODES:
+                raise ValueError(
+                    "DATABASE_URL for Supabase must use TLS: add ?sslmode=require (or verify-full)"
+                )
+            if url.port == 6543:
+                raise ValueError(
+                    "DATABASE_URL must use Supabase's session pooler or direct connection on port "
+                    "5432, not transaction mode on 6543: the backend keeps its own connection pool "
+                    "and psycopg prepares repeated statements, which transaction mode breaks"
+                )
+        return v
+
     @field_validator("cors_origins", mode="before")
     @classmethod
     def split_origins(cls, v: object) -> object:
@@ -97,8 +130,18 @@ class Settings(BaseSettings):
     def strong_policy_key(cls, v: str, info) -> str:
         # Tests and local development deliberately use a documented throwaway value.
         app_env = info.data.get("app_env", "dev")
-        if app_env in {"prod", "production"} and len(v.encode()) < 32:
-            raise ValueError(f"{info.field_name.upper()} must be at least 32 bytes in production")
+        if app_env in {"prod", "production"}:
+            if len(v.encode()) < 32:
+                raise ValueError(
+                    f"{info.field_name.upper()} must be at least 32 bytes in production"
+                )
+            # The documented defaults are public, and two of them are long enough to pass the
+            # length check, which left NWC wallet secrets encrypted with a published key.
+            if v.startswith("dev-only"):
+                raise ValueError(
+                    f"{info.field_name.upper()} is the documented development value; set a unique "
+                    "secret in production (openssl rand -hex 32)"
+                )
         return v
 
     @field_validator("disbursement_approval_threshold")
