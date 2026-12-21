@@ -2,9 +2,14 @@
 
 Every minute it purges old replay-protection ids. Every 6 hours it re-runs the NIP-05 check
 on approved organisations. Every minute it also expires abandoned disbursements; payments already
-marked `PAYING` stay pending until the wallet's outcome is recorded."""
+marked `PAYING` stay pending until the wallet's outcome is recorded.
+
+Where a separate process costs money (Render's free plan has no background workers), set
+RUN_WORKER_IN_API=true and the API runs the same loop in a thread instead. A sleeping free
+instance pauses the jobs too; they catch up within a minute of the next request."""
 
 import logging
+import threading
 import time
 from datetime import UTC, datetime
 
@@ -56,10 +61,11 @@ def recheck_nip05(fetch: Fetcher | None = None) -> dict[str, int]:
     return counts
 
 
-def main() -> None:
-    logging.basicConfig(level=logging.INFO)
+def run(stop: threading.Event | None = None) -> None:
+    """Run the jobs once a minute until `stop` is set (forever when there is none)."""
+    stop = stop or threading.Event()
     last_nip05 = float("-inf")
-    while True:
+    while not stop.is_set():
         try:
             removed = purge_seen_auth_events()
             if removed:
@@ -75,7 +81,20 @@ def main() -> None:
             except Exception:
                 log.exception("nip05 recheck failed")
             last_nip05 = time.monotonic()
-        time.sleep(60)
+        stop.wait(60)
+
+
+def start_in_background() -> tuple[threading.Thread, threading.Event]:
+    """Start `run` in a daemon thread; set the returned event to stop it."""
+    stop = threading.Event()
+    thread = threading.Thread(target=run, args=(stop,), name="resilience-worker", daemon=True)
+    thread.start()
+    return thread, stop
+
+
+def main() -> None:
+    logging.basicConfig(level=logging.INFO)
+    run()
 
 
 if __name__ == "__main__":
