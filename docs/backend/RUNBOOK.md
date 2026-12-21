@@ -427,6 +427,30 @@ ws://localhost:7777: NIP-42, guest retention, and relationship policy passed
 ws://localhost:7778: NIP-42, guest retention, and relationship policy passed
 ```
 
+### Hosted public relays (staging)
+
+Staging signs its client config with hosted relays instead (see "Public relays" in
+`backend/README.md`). Check them before signing and whenever chat stops arriving:
+
+```bash
+python scripts/check_public_relays.py                  # the relays in CLIENT_RELAY_URLS
+python scripts/check_public_relays.py wss://relay.example
+```
+
+It publishes one throwaway gift wrap to each relay and reads it back as the recipient, with no
+login, and as another logged-in key. Expected output:
+
+```text
+ok   wss://nip17.com: delivers to the recipient only
+ok   wss://auth.nostr1.com: delivers to the recipient only
+ok   wss://relay.layer.systems: delivers to the recipient only
+3 of 3 relays passed.
+```
+
+A `FAIL ... serves message envelopes to anyone` relay works for chat but shows who receives
+messages; replace it rather than passing `--allow-public-reads`. It exits 1 when fewer than two
+relays pass, because the web app needs two.
+
 Primal, Damus, and general-purpose Nostr clients may establish a connection, but they are not a
 complete Resilience test because they do not necessarily implement the app's NIP-17/NIP-44/NIP-59
 envelope rules, expiration policy, or group authorization flow. Use the PWA or smoke script.

@@ -4,8 +4,10 @@
 # service's Environment page. See backend/README.md, "Deploy on Render", and
 # docs/backend/SUPABASE.md.
 #
-# Not included: the relays and relay-policy (they need private networking and always-on
-# websockets, which the free plan lacks) and the worker (background workers are paid only).
+# Relays: staging uses three hosted public relays (CLIENT_RELAY_URLS below) instead of running our
+# own, so relay-policy is not deployed either; see "Public relays" in backend/README.md for what
+# that gives up. The background jobs run inside the API (RUN_WORKER_IN_API), because separate
+# background workers are paid only.
 #
 # The Render database this file used to define (resilience-db) is no longer used. Removing it
 # from this file does not delete it; delete it in the dashboard once nothing needs its data.
@@ -46,6 +48,14 @@ services:
         generateValue: true
       - key: LIGHTNING_NETWORK
         value: tbs # signet; change to bc only for a real-money demo
+      # Purges replay ids, expires abandoned disbursements and re-checks NIP-05 every 6 hours.
+      - key: RUN_WORKER_IN_API
+        value: "true"
+      # The relays in the signed client config. The API does not connect to them; this records
+      # which ones the config was signed with. Check them with scripts/check_public_relays.py
+      # and sign the config again whenever this list changes.
+      - key: CLIENT_RELAY_URLS
+        value: wss://nip17.com,wss://auth.nostr1.com,wss://relay.layer.systems
       - key: SIGNED_CONFIG_PATH
         value: /etc/secrets/client-config.signed.json # add as a Secret File in the dashboard
       - key: PUBLIC_API_BASE
