@@ -1,3 +1,6 @@
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -20,7 +23,23 @@ from app.settings import get_settings
 
 def create_app() -> FastAPI:
     settings = get_settings()
-    app = FastAPI(title="Resilience API", version="0.1.0")
+
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+        background = None
+        if settings.run_worker_in_api:
+            from app import worker
+
+            background = worker.start_in_background()
+        try:
+            yield
+        finally:
+            if background:
+                thread, stop = background
+                stop.set()
+                thread.join(timeout=10)
+
+    app = FastAPI(title="Resilience API", version="0.1.0", lifespan=lifespan)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,

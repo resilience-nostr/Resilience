@@ -167,8 +167,12 @@ How it works in the code:
    image URL would give that host the survivor's IP address, so clients must not load them from
    the signed event either.
 7. **Re-check.** Every 6 hours the worker repeats the NIP-05 check. A definite failure (wrong
-   key, no file, a redirect) suspends the organisation. A timeout or a 5xx is only logged, so a
-   website's bad hour does not take an organisation offline.
+   key, no file, a redirect, a page that is not JSON) is logged as a warning and remembered in
+   `nip05_failing_since`. The organisation is suspended when a check six hours or more later
+   still fails, with no passing check in between, so a maintenance or placeholder page served
+   for an hour does not take an organisation offline. A timeout or a 5xx is only logged and
+   counts for nothing either way. Approving a suspended organisation again repeats the check
+   and clears the record.
 
 Not built yet: the worker pulling rosters and counsellor profiles from the relay by itself (the
 dashboard sends them to the API), and the platform-signed approved-orgs list for clients to
@@ -270,6 +274,7 @@ support group cannot be removed.
 ```
 organizations            id, name, domain (unique), nostr_pubkey (unique),
                          status pending|approved|suspended, nip05_verified_at,
+                         nip05_failing_since (0013),
                          per_payment_cap_sat, daily_cap_sat, created_at
 roster_events            event_id pk, org_id, created_at, raw jsonb   -- signed source of truth
 counsellor_attestations  (org_id, counsellor_pubkey) pk, roster_event_id, issued_at,
@@ -293,7 +298,7 @@ What is absent is the point: no survivor table, no message table, no IP column, 
 | Job | Every | Status |
 |---|---|---|
 | Purge replay-guard ids older than 2 × the NIP-98 window | 1 min | built |
-| NIP-05 re-check; suspend orgs whose domain no longer vouches for their key | 6 h | built |
+| NIP-05 re-check; suspend orgs whose domain fails it twice, 6 h or more apart | 6 h | built |
 | Roster sync from the relay, verify, index | 5 min | planned (the API accepts signed rosters) |
 | Disbursement expiry, delete final invoice strings | 1 min | built |
 
@@ -338,8 +343,8 @@ Built so far (100 tests, all passing, about 3 seconds):
   which failures count as definite, private-address refusal, and the dev override being ignored
   outside dev and test.
 - **Organisations:** apply, duplicates, bad input, admin-only listing and approval, approval
-  refused when the website does not vouch, suspension, and the worker suspending only on a
-  definite failure.
+  refused when the website does not vouch, suspension, and the worker suspending only when
+  a definite failure is repeated six hours or more later.
 - **Rosters:** signature and author checks, tampering, stale and replayed rosters, expiry, and a
   hypothesis property test: after any sequence of rosters, only counsellors on the newest one
   are listed.

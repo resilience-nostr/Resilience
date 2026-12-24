@@ -1,4 +1,6 @@
+import logging
 import time
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
@@ -255,18 +257,66 @@ def test_suspend_removes_the_org_from_the_directory(client, sites):
     assert client.get(f"/v1/orgs/{org_id}/counsellors").status_code == 404
 
 
-def test_worker_suspends_only_on_a_definite_failure(client, sites):
+def test_worker_suspends_only_when_the_site_fails_twice_six_hours_apart(
+    client, sites, caplog, monkeypatch
+):
+    # Running the migrations in this process (conftest) switches existing loggers off.
+    monkeypatch.setattr(logging.getLogger("worker"), "disabled", False)
     org_id = apply(client).json()["id"]
     sites["wangu.org"] = nostr_json(ORG_PUBKEY)
     signed_post(client, f"/v1/admin/orgs/{org_id}/approve", None, ADMIN_SECRET)
+    start = datetime(2026, 12, 24, 9, 0, tzinfo=UTC)
+    counts = {"verified": 0, "failing": 0, "suspended": 0, "unreachable": 0}
 
-    def fetch(domain):
-        return sites.get(domain, (404, b""))
+    def recheck(hours: float) -> dict[str, int]:
+        return recheck_nip05(lambda domain: sites[domain], start + timedelta(hours=hours))
+
+    def listed() -> bool:
+        return len(client.get("/v1/orgs").json()) == 1
 
     sites["wangu.org"] = (503, b"")  # the site has a bad hour
-    assert recheck_nip05(fetch) == {"verified": 0, "suspended": 0, "unreachable": 1}
-    assert len(client.get("/v1/orgs").json()) == 1
+    assert recheck(0) == counts | {"unreachable": 1}
+    assert listed()
 
+    sites["wangu.org"] = (200, b"<html>Back soon</html>")  # a maintenance page, served as 200
+    with caplog.at_level(logging.WARNING, logger="worker"):
+        assert recheck(6) == counts | {"failing": 1}
+    assert "wangu.org fails its website check (nostr.json is not valid JSON)" in caplog.text
+    assert listed()
+
+    # A second failure inside the six hours (the API woke up again) does not suspend either,
+    # and a check that could not reach the site does not restart the clock.
+    assert recheck(7) == counts | {"failing": 1}
+    sites["wangu.org"] = (503, b"")
+    assert recheck(11) == counts | {"unreachable": 1}
+    assert listed()
+
+    sites["wangu.org"] = nostr_json(ORG_PUBKEY)  # the site is back: the slate is clean
+    assert recheck(12) == counts | {"verified": 1}
     sites["wangu.org"] = nostr_json(pubkey_of(OTHER_SECRET))  # the site now lists another key
-    assert recheck_nip05(fetch) == {"verified": 0, "suspended": 1, "unreachable": 0}
-    assert client.get("/v1/orgs").json() == []
+    assert recheck(18) == counts | {"failing": 1}
+    assert listed()
+
+    assert recheck(24) == counts | {"suspended": 1}  # still wrong six hours later
+    assert not listed()
+
+
+def test_approving_again_clears_an_earlier_failure(client, sites):
+    org_id = apply(client).json()["id"]
+    sites["wangu.org"] = nostr_json(ORG_PUBKEY)
+    signed_post(client, f"/v1/admin/orgs/{org_id}/approve", None, ADMIN_SECRET)
+    start = datetime(2026, 12, 24, 9, 0, tzinfo=UTC)
+
+    def recheck(hours: float) -> dict[str, int]:
+        return recheck_nip05(lambda domain: sites[domain], start + timedelta(hours=hours))
+
+    sites["wangu.org"] = (404, b"")
+    assert recheck(0)["failing"] == 1
+    assert recheck(6)["suspended"] == 1
+
+    sites["wangu.org"] = nostr_json(ORG_PUBKEY)
+    r = signed_post(client, f"/v1/admin/orgs/{org_id}/approve", None, ADMIN_SECRET)
+    assert r.json()["status"] == "approved"
+    sites["wangu.org"] = (404, b"")  # fails again days later: the first failure starts afresh
+    assert recheck(72)["failing"] == 1
+    assert len(client.get("/v1/orgs").json()) == 1

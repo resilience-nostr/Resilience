@@ -66,6 +66,10 @@ class Settings(BaseSettings):
     nwc_user_agent: str = "Resilience/0.1 NWC"
     donation_min_sat: int = 100
     donation_max_sat: int = 10_000_000
+    # Run the background jobs (app/worker.py) in a thread of the API process instead of a separate
+    # worker. For hosts where a second process costs extra, such as Render's free plan. Leave off
+    # wherever `python -m app.worker` runs, or the jobs run twice.
+    run_worker_in_api: bool = False
 
     @field_validator("database_url")
     @classmethod

@@ -82,7 +82,7 @@ deploy, but the check is not. Every line must be `PASS` (or `INFO` and `SKIP`):
 
 ```text
 PASS  TLS           the connection is encrypted
-PASS  Migrations    at 0012 (head)
+PASS  Migrations    at 0013 (head)
 PASS  Row security  on for all 24 tables
 PASS  API roles     anon, authenticated, service_role have no access to the app schema
 PASS  App access    postgres owns every table
@@ -120,13 +120,13 @@ dashboard and migrations:
 
 | Process | Pool + overflow | Running on Render free today |
 |---|---|---|
-| API | 4 + 2 = 6 | yes |
-| Worker | 4 + 2 = 6 | no (paid only) |
-| relay-policy | 2 + 1 = 3 | no (needs private networking) |
+| API, with the worker's jobs in a thread (`RUN_WORKER_IN_API`) | 4 + 2 = 6 | yes |
+| Worker as its own process | 4 + 2 = 6 | no (paid only; not needed while the API runs the jobs) |
+| relay-policy | 2 + 1 = 3 | no (staging uses hosted public relays) |
 | Total | 15 | 6 |
 
-If the worker and relay-policy join, lower their pools or raise the pool size under **Database
-settings → Connection pooling** on a paid compute size.
+If a separate worker or relay-policy joins, lower their pools or raise the pool size under
+**Database settings → Connection pooling** on a paid compute size.
 
 ## 5. Cut over and retire the Render database
 

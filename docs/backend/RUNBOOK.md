@@ -427,6 +427,41 @@ ws://localhost:7777: NIP-42, guest retention, and relationship policy passed
 ws://localhost:7778: NIP-42, guest retention, and relationship policy passed
 ```
 
+### Hosted public relays (staging)
+
+Staging signs its client config with hosted relays instead (see "Public relays" in
+`backend/README.md`). Check them before signing and whenever chat stops arriving:
+
+```bash
+python scripts/check_public_relays.py                  # the relays in CLIENT_RELAY_URLS
+python scripts/check_public_relays.py wss://relay.example
+```
+
+It publishes one throwaway gift wrap to each relay and reads it back as the recipient. Then it
+asks as a stranger, with no login and as another logged-in key, for the recipient's gift wraps
+and for every gift wrap the relay holds. Expected output:
+
+```text
+ok   wss://relay.layer.systems: delivers to the recipient only
+ok   wss://relay.nostrcheck.me: delivers to the recipient only
+ok   wss://relay.froth.zone: delivers to the recipient only
+3 of 3 relays passed.
+```
+
+What a failure means:
+
+| Output | Meaning | Do |
+|---|---|---|
+| `serves message envelopes to anyone without login` or `to any logged-in key` | Chat works, but strangers can see who receives messages and when | Replace the relay; do not pass `--allow-public-reads` |
+| `privacy could not be checked` | The relay hung up or did not answer a stranger's request | Run again; replace it if it repeats |
+| `refused the message` or `connection failed` | The relay is down, paid, or no longer takes gift wraps | Replace the relay |
+| `did not deliver it to its logged-in recipient` | The relay accepted the message and lost it, or took longer than `--timeout` | Run again with `--timeout 30`; replace it if it repeats |
+| `ok ... (slow: N s to load history)` | Passes, but opening a chat will feel slow | Watch it |
+
+It exits 1 when any relay fails or fewer than two pass. To replace a relay, change
+`CLIENT_RELAY_URLS` in `render.yaml` and on Render, run the check, sign the config again and
+upload the new Secret File.
+
 Primal, Damus, and general-purpose Nostr clients may establish a connection, but they are not a
 complete Resilience test because they do not necessarily implement the app's NIP-17/NIP-44/NIP-59
 envelope rules, expiration policy, or group authorization flow. Use the PWA or smoke script.
