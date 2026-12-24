@@ -1,5 +1,18 @@
 # Resilience
 
+## Repository layout
+
+| Folder | What it holds | Start here |
+|---|---|---|
+| [`frontend/`](frontend) | The web app: a React and Vite PWA with Nostr keys, encrypted chat and the API client | [`frontend/README.md`](frontend/README.md) |
+| [`backend/`](backend) | The FastAPI API, database migrations, worker and relay-policy service | [`backend/README.md`](backend/README.md) |
+| [`relay/`](relay) | Configuration for the two Nostr relays | [`docs/backend/RUNBOOK.md`](docs/backend/RUNBOOK.md) |
+| [`docs/`](docs) | Backend architecture, threat model and runbook | |
+
+The team integrates on `Dev`. Render deploys the API from `Dev` using [`render.yaml`](render.yaml),
+and Vercel deploys the web app from `frontend/`. CI runs per folder: `backend-ci.yml` and
+`frontend-ci.yml` in `.github/workflows`.
+
 # THE ARHITECTURE
 - a hybrid architecture: Nostr for identity and encrypted communication, private relays for transport, and a conventional backend for regulated or operational workflows.
 
