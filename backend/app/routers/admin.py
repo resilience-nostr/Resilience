@@ -44,6 +44,7 @@ def approve(org_id: uuid.UUID, _admin: ApproveAdmin, db: Db, fetch: Nip05Fetcher
         raise HTTPException(409, f"NIP-05 check failed: {result.reason}")
     org.status = "approved"
     org.nip05_verified_at = datetime.now(UTC)
+    org.nip05_failing_since = None
     db.commit()
     return OrgOut.of(org)
 

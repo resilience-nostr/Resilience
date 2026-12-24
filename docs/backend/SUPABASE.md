@@ -82,7 +82,7 @@ deploy, but the check is not. Every line must be `PASS` (or `INFO` and `SKIP`):
 
 ```text
 PASS  TLS           the connection is encrypted
-PASS  Migrations    at 0012 (head)
+PASS  Migrations    at 0013 (head)
 PASS  Row security  on for all 24 tables
 PASS  API roles     anon, authenticated, service_role have no access to the app schema
 PASS  App access    postgres owns every table
