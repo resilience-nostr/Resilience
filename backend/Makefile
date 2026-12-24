@@ -39,9 +39,10 @@ migrate: db
 check-db:
 	set -a; . ./$(ENV_FILE); set +a; $(PYTHON) scripts/check_database.py
 
-# Live: publishes one throwaway gift wrap to each relay in CLIENT_RELAY_URLS and reads it back.
+# Live: publishes one throwaway gift wrap to each relay and reads it back. Checks the relays in
+# ENV_FILE's CLIENT_RELAY_URLS, or others: make check-public-relays RELAYS="wss://a wss://b"
 check-public-relays:
-	set -a; . ./$(ENV_FILE); set +a; $(PYTHON) scripts/check_public_relays.py
+	set -a; . ./$(ENV_FILE); set +a; $(PYTHON) scripts/check_public_relays.py $(RELAYS)
 
 api: migrate
 	set -a; . ./$(ENV_FILE); set +a; $(PYTHON) -m uvicorn app.main:app --host 0.0.0.0 --port $${API_PORT:-8000} --reload --no-access-log
