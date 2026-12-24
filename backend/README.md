@@ -449,10 +449,13 @@ Supabase Postgres project: create it and check it first with `docs/backend/SUPAB
    from `CLIENT_RELAY_URLS` in `render.yaml` (see [Public relays](#public-relays)):
 
    ```bash
-   export CLIENT_RELAY_URLS=wss://nip17.com,wss://auth.nostr1.com,wss://relay.layer.systems
-   .venv/bin/python scripts/check_public_relays.py
-   PLATFORM_SECRET_HEX=<hex> .venv/bin/python scripts/sign_config.py --days 30
+   export CLIENT_RELAY_URLS=wss://relay.layer.systems,wss://relay.nostrcheck.me,wss://relay.froth.zone
+   .venv/bin/python scripts/check_public_relays.py && \
+     PLATFORM_SECRET_HEX=<hex> .venv/bin/python scripts/sign_config.py --days 30
    ```
+
+   The check exits with an error if any relay in the list fails, and the `&&` then stops the
+   signing. The exported list overrides the `CLIENT_RELAY_URLS` in your local `.env`.
 
    In the service's **Environment → Secret Files**, add `client-config.signed.json` with the
    contents of `config/client-config.signed.json`. Never put the platform secret key on Render.
@@ -474,13 +477,22 @@ its own service, set `RUN_WORKER_IN_API=false` so the jobs do not run twice.
 ### Public relays
 
 Staging uses three hosted relays instead of our own `relay-1` and `relay-2`:
-`wss://nip17.com`, `wss://auth.nostr1.com` and `wss://relay.layer.systems`. They were picked
-because, like our relays, they deliver a gift wrap only to its logged-in (NIP-42) recipient. Most
-public relays (relay.damus.io, nos.lol, relay.primal.net and others) serve gift wraps to anyone,
-which does not reveal message content but does reveal which accounts receive messages and when.
-`scripts/check_public_relays.py` tests exactly this, plus delivery, and fails a relay that
-exposes envelopes or does not deliver. Hosted relays change their rules without notice, so run
-it before every signing and whenever chat stops arriving.
+`wss://relay.layer.systems`, `wss://relay.nostrcheck.me` and `wss://relay.froth.zone`. They were
+picked because, like our relays, they give a gift wrap only to its logged-in (NIP-42) recipient,
+however a stranger words the request. Of about 50 public relays that answered on 24 December
+2026, these were the only three.
+
+The rest are unusable or leak. Most that accept gift wraps (nos.lol, relay.primal.net, nostr.mom
+and others) serve them to anyone. Some refuse a request for one person's gift wraps but hand
+every gift wrap they hold to any logged-in key that asks for the whole kind (nip17.com). Neither
+reveals message content, but both reveal which accounts receive messages and when.
+`scripts/check_public_relays.py` tests delivery and each of those requests, and fails a relay
+that leaks, does not deliver, or does not answer.
+
+Hosted relays change and disappear without notice: of the first three chosen for staging, one
+(`auth.nostr1.com`) was shut down three days later. Chat kept working in a test with one of the
+three relays down, which is why the config lists three and not two. Run the check before every
+signing and whenever chat stops arriving, and replace a failing relay by signing a new config.
 
 Without our relays there is no `relay-policy`, so on staging:
 
@@ -492,7 +504,9 @@ Without our relays there is no `relay-policy`, so on staging:
 - **Retention is the relay operator's.** The app still sets a 7-day NIP-40 `expiration` and all
   three relays list NIP-40, but we cannot check that they delete on time or keep no logs.
 - **Someone else runs them.** The operators can see which keys log in, receive wraps and from
-  which IP addresses. `auth.nostr1.com` describes itself as alpha software.
+  which IP addresses. `relay.froth.zone` is one person's relay and describes itself as "use at
+  your own peril"; `relay.nostrcheck.me` is the only one of the three that publishes a privacy
+  policy and terms.
 
 This is acceptable for staging with fictional data. Before real survivors use the app, either
 run our own relays again or move blocking and relationship checks into the web app.

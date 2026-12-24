@@ -55,7 +55,7 @@ services:
       # which ones the config was signed with. Check them with scripts/check_public_relays.py
       # and sign the config again whenever this list changes.
       - key: CLIENT_RELAY_URLS
-        value: wss://nip17.com,wss://auth.nostr1.com,wss://relay.layer.systems
+        value: wss://relay.layer.systems,wss://relay.nostrcheck.me,wss://relay.froth.zone
       - key: SIGNED_CONFIG_PATH
         value: /etc/secrets/client-config.signed.json # add as a Secret File in the dashboard
       - key: PUBLIC_API_BASE
