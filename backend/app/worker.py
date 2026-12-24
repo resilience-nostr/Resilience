@@ -86,6 +86,14 @@ def run(stop: threading.Event | None = None) -> None:
 
 def start_in_background() -> tuple[threading.Thread, threading.Event]:
     """Start `run` in a daemon thread; set the returned event to stop it."""
+    if not log.handlers and not logging.getLogger().handlers:
+        # uvicorn only configures its own loggers, so without a handler here every INFO line of
+        # this module is dropped and the host's logs cannot show that the jobs run at all.
+        handler = logging.StreamHandler()
+        handler.setFormatter(logging.Formatter("%(levelname)s:     %(name)s: %(message)s"))
+        log.addHandler(handler)
+        log.setLevel(logging.INFO)
+    log.info("background jobs are running inside the API process")
     stop = threading.Event()
     thread = threading.Thread(target=run, args=(stop,), name="resilience-worker", daemon=True)
     thread.start()

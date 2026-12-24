@@ -1,5 +1,6 @@
 """RUN_WORKER_IN_API: the background jobs run in a thread of the API process."""
 
+import logging
 import threading
 import time
 
@@ -46,6 +47,21 @@ def test_api_does_not_run_the_jobs_by_default(monkeypatch):
         time.sleep(0.1)
         assert _worker_threads() == []
     assert calls == []
+
+
+def test_jobs_log_at_info_when_nothing_else_configured_logging(monkeypatch, capsys):
+    # Under uvicorn the root logger has no handler, which used to drop every INFO line here.
+    _record_jobs(monkeypatch)
+    monkeypatch.setattr(logging.getLogger(), "handlers", [])
+    monkeypatch.setattr(worker.log, "handlers", [])
+    monkeypatch.setattr(worker.log, "disabled", False)  # alembic's fileConfig disables it in tests
+    try:
+        thread, stop = worker.start_in_background()
+        stop.set()
+        thread.join(timeout=5)
+    finally:
+        worker.log.setLevel(logging.NOTSET)
+    assert "worker: background jobs are running inside the API process" in capsys.readouterr().err
 
 
 def test_a_failing_job_does_not_stop_the_loop(monkeypatch):
