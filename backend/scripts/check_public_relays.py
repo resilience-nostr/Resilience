@@ -33,13 +33,13 @@ import sys
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
-from urllib.parse import urlsplit
 
 import websockets
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app.nostr.events import pubkey_of, sign_event  # noqa: E402
+from app.routers.config import _validate_relay_url  # noqa: E402
 
 GIFT_WRAP = 1059
 AUTH_KIND = 22242
@@ -267,9 +267,11 @@ def problems(result: RelayResult, allow_public_reads: bool = False) -> list[str]
 
 
 def url_problem(url: str, allow_insecure: bool) -> str | None:
-    parts = urlsplit(url)
-    if parts.scheme not in ({"wss", "ws"} if allow_insecure else {"wss"}) or not parts.hostname:
-        return "must be a wss:// URL (the web app refuses anything else over https)"
+    """Why the API would refuse to serve a client config that lists this relay, if it would."""
+    try:
+        _validate_relay_url(url, production=not allow_insecure)
+    except ValueError as exc:
+        return str(exc)
     return None
 
 

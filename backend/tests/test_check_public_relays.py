@@ -162,6 +162,8 @@ def test_refused_and_unreachable_relays_are_reported():
         ("ws://localhost:7777", False, True),
         ("ws://localhost:7777", True, False),
         ("https://relay.example", False, True),
+        ("wss://user:secret@relay.example", False, True),
+        ("wss://relay.example/?token=1", False, True),
     ],
 )
 def test_only_wss_urls_unless_insecure_is_allowed(url, insecure, bad):
