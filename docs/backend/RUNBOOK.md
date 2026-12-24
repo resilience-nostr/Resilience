@@ -91,6 +91,7 @@ entry points:
 | `make logs` | Follow API, worker, policy, and relay logs |
 | `make db` | Start only PostgreSQL for local Python debugging |
 | `make migrate` | Start PostgreSQL and apply Alembic migrations |
+| `make check-db` | Read-only checks on `DATABASE_URL`: TLS, migrations, row security, Supabase API roles |
 | `make api` | Migrate, then run FastAPI locally with reload |
 | `make worker` | Run the background worker locally |
 | `make relay-policy` | Run the relay admission service locally |
@@ -463,7 +464,7 @@ pytest -q
 ```
 
 The test fixture drops and recreates the test database's `public` schema. Never point
-`TEST_DATABASE_URL` at a database containing real data.
+`TEST_DATABASE_URL` at a database containing real data, or at Supabase.
 
 ## 9. Troubleshooting
 

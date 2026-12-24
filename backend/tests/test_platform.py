@@ -54,4 +54,12 @@ def test_purge_removes_only_old_auth_events():
 
 def test_migrations_downgrade_and_upgrade_cleanly():
     command.downgrade(alembic_config(), "base")
+    with get_engine().connect() as conn:
+        left = conn.execute(
+            text(
+                "SELECT tablename FROM pg_tables WHERE schemaname = current_schema() "
+                "AND tablename <> 'alembic_version'"
+            )
+        ).all()
+    assert left == []
     command.upgrade(alembic_config(), "head")

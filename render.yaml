@@ -1,9 +1,14 @@
-# Render Blueprint for the Resilience API and its database.
+# Render Blueprint for the Resilience API. The database is Supabase Postgres, set as DATABASE_URL.
 # In Render: New -> Blueprint, pick this repo and the Dev branch. Render asks for every value
-# marked `sync: false` the first time. See backend/README.md, "Deploy on Render".
+# marked `sync: false` the first time only; on an existing Blueprint, set new ones by hand in the
+# service's Environment page. See backend/README.md, "Deploy on Render", and
+# docs/backend/SUPABASE.md.
 #
 # Not included: the relays and relay-policy (they need private networking and always-on
 # websockets, which the free plan lacks) and the worker (background workers are paid only).
+#
+# The Render database this file used to define (resilience-db) is no longer used. Removing it
+# from this file does not delete it; delete it in the dashboard once nothing needs its data.
 
 services:
   - type: web
@@ -23,12 +28,21 @@ services:
       - key: APP_ENV
         value: production
       - key: DATABASE_URL
-        fromDatabase:
-          name: resilience-db
-          property: connectionString
+        sync: false # Supabase session pooler URL ending in ?sslmode=require (docs/backend/SUPABASE.md)
+      # Supabase's free plan pools 15 Postgres connections for all our processes together.
+      - key: DATABASE_POOL_SIZE
+        value: "4"
+      - key: DATABASE_MAX_OVERFLOW
+        value: "2"
       - key: RELAY_POLICY_HMAC_KEY
         generateValue: true
       - key: COUNSELOR_INVITE_HMAC_KEY
+        generateValue: true
+      # Production refuses the documented dev-only values for these two (they encrypt member
+      # routing keys and NWC wallet secrets at rest), so Render generates them as well.
+      - key: MEMBERSHIP_BOX_KEY
+        generateValue: true
+      - key: NWC_STORAGE_KEY
         generateValue: true
       - key: LIGHTNING_NETWORK
         value: tbs # signet; change to bc only for a real-money demo
@@ -42,11 +56,3 @@ services:
         sync: false # hex public keys, comma separated
       - key: PLATFORM_PUBKEY
         sync: false # printed by scripts/sign_config.py
-
-databases:
-  - name: resilience-db
-    plan: free # deleted by Render after 30 days
-    region: frankfurt
-    databaseName: resilience
-    user: resilience
-    ipAllowList: [] # only services in this Render workspace can connect
